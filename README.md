@@ -1,14 +1,106 @@
 # ClockMiner
 
-Mineur de Bitcoin de bureau sur une petite boule à écran rond (ESP32-S3). Il mine en solo sur
-public-pool.io et sert aussi d'horloge, de météo et de réveil.
+A desk Bitcoin lottery miner on a small round-screen ESP32-S3 ball. It mines solo on public-pool.io and
+is also a clock, a weather display and an alarm clock.
 
-*A desk Bitcoin lottery miner on a round-screen ESP32-S3 ball, that is also a clock, a weather
-display and an alarm clock. English below.*
+*Mineur de Bitcoin de bureau sur une boule ESP32-S3 à écran rond, qui sert aussi d'horloge, de météo et
+de réveil. Version française plus bas.*
 
-![Écrans](ecrans.png)
+![Screens](ecrans.png)
 
-## Ce qu'il fait
+## What it does
+
+- **Mining** at about **360 kH/s**: the ESP32-S3 SHA-256 engine driven as a pipeline (assembly loop,
+  `firmware/main/sha_hw_s3.S`), plus software hashing on the second core. At start-up each method is
+  checked against a software reference and timed, and the fastest one is kept. At the first wrong
+  result, the ball falls back to the previous method by itself.
+- **Screen**: each falling square is a hash, the best ones blink orange. At the bottom, a pile fills up
+  at the pace of the current Bitcoin block and collapses at every new block found in the world. The
+  latest block number is shown at the top.
+- **Clock, weather** (Open-Meteo) and **alarm** set with iPhone-style wheels, with a sunrise light.
+- **Light and sound** set with a finger, night mode, English and French.
+- **Settings** in a web page: a QR code on the ball opens it on your phone (4-digit code). Live view of
+  the screen in the page.
+- **Over-the-air updates**, with automatic rollback if the new version cannot reach the Wi-Fi.
+
+It is a lottery: solo, the ball only wins if it finds a whole block, about one chance in 60 billion per
+year. Shares sent to the pool earn nothing.
+
+## Hardware
+
+| Part | Detail |
+|---|---|
+| Ball | **SpotPear ESP32-S3 1.28" round**, *With-Touch-With-BAT* version (touch screen and battery) |
+| Chip | ESP32-S3 **N16R8**: 16 MB flash, 8 MB octal PSRAM |
+| Screen | GC9A01 240 × 240, CST816 touch |
+| Sound | built-in ES8311 codec and speaker |
+| Cable | USB-C with data, for the first flash |
+| Network | 2.4 GHz Wi-Fi |
+
+No soldering: everything is on the ball. Pins used: `firmware/main/board.c`.
+
+## Install
+
+### Easiest: the ready-made file
+
+1. Download **clockminer-complet.bin** from the [latest release](../../releases/latest).
+2. Open [esptool-js](https://espressif.github.io/esptool-js/) in Chrome or Edge, plug the ball in over
+   USB and click "Connect". If it does not show up, plug it in again while holding the BOOT button.
+3. One single row: the file at address **0x0**. Click "Program", then unplug and plug the ball back in.
+
+### First start
+
+1. The ball creates a `MiniMineur-XXXX` Wi-Fi and shows a QR code: scan it to join.
+2. Open **192.168.4.1** and enter your home Wi-Fi, **your Bitcoin address**, the pool
+   (public-pool.io:3333 by default) and the city for the weather. Pick English in the language menu.
+3. The ball restarts and starts mining.
+
+### Later updates
+
+In the settings page, "Update" section: choose **clockminer-mise-a-jour.bin**. The ball installs it and
+restarts by itself, settings kept. The full user guide (in French) is in [mode-emploi.md](mode-emploi.md).
+
+## Build it yourself
+
+- **ESP-IDF v5.5** (tested with 5.5.2), target `esp32s3`.
+- Python 3 for the test scripts; Playwright optional, to test the settings page in a browser.
+
+```
+cd firmware
+idf.py set-target esp32s3
+idf.py build
+idf.py -p /dev/ttyACM0 flash monitor
+```
+
+The partition table (`firmware/partitions.csv`) has two 4 MB slots for over-the-air updates. Rollback is
+enabled in `sdkconfig.defaults`.
+
+## Test
+
+```
+firmware/test/run_tests.sh             # everything: host tests, builds, QEMU emulator
+firmware/test/run_tests.sh --host-only # host tests only
+```
+
+The script runs the host tests (SHA-256, stratum jobs, pile, gestures, blocks, alarm), builds both
+versions, then runs the firmware in Espressif's QEMU emulator against a fake pool
+(`firmware/test/fake_pool.py`) that checks every share. It also checks the settings page, the live
+screen and the over-the-air update.
+
+## Third-party code
+
+- `firmware/main/qrcodegen.*`: QR Code generator, Project Nayuki (MIT).
+- `firmware/components/esp_lcd_gc9a01`: Espressif display driver (Apache 2.0).
+- Rubik font (SIL Open Font License), converted by `firmware/tools/mkfont.py`.
+- Assembly loop inspired by the AxeHub fork of NerdMiner (MIT).
+
+The rest of the code is released under the MIT licence (`LICENSE` file).
+
+---
+
+# Version française
+
+### Ce qu'il fait
 
 - **Minage** à environ **360 kH/s** : le circuit SHA-256 de l'ESP32-S3 piloté en pipeline (boucle en
   assembleur, `firmware/main/sha_hw_s3.S`), plus un calcul logiciel sur le second cœur. Au démarrage,
@@ -27,7 +119,7 @@ display and an alarm clock. English below.*
 C'est une loterie : en solo, la boule ne gagne que si elle trouve un bloc entier, environ une chance sur
 60 milliards par an. Les partages envoyés au pool ne rapportent rien.
 
-## Matériel
+### Matériel
 
 | Élément | Détail |
 |---|---|
@@ -40,9 +132,9 @@ C'est une loterie : en solo, la boule ne gagne que si elle trouve un bloc entier
 
 Rien à souder : tout est déjà sur la boule. Brochage utilisé : `firmware/main/board.c`.
 
-## Installer
+### Installer
 
-### Le plus simple : le fichier tout prêt
+#### Le plus simple : le fichier tout prêt
 
 1. Télécharge **clockminer-complet.bin** dans la dernière
    [version publiée](../../releases/latest).
@@ -50,20 +142,20 @@ Rien à souder : tout est déjà sur la boule. Brochage utilisé : `firmware/mai
    USB, et clique sur « Connect ». Si elle n'apparaît pas, rebranche-la en maintenant le bouton BOOT.
 3. Une seule ligne : le fichier à l'adresse **0x0**. Lance « Program », puis débranche et rebranche la boule.
 
-### Premier démarrage
+#### Premier démarrage
 
 1. La boule crée un Wi-Fi `MiniMineur-XXXX` et affiche un QR code : scanne-le pour le rejoindre.
 2. Ouvre **192.168.4.1** et remplis le Wi-Fi de la maison, **ton adresse Bitcoin**, le pool
    (public-pool.io:3333 par défaut) et la ville pour la météo.
 3. La boule redémarre et se met à miner.
 
-### Mises à jour suivantes
+#### Mises à jour suivantes
 
 Sur la page de réglages, partie « Mise à jour » : choisis **clockminer-mise-a-jour.bin**. La boule
 l'installe et redémarre seule, réglages gardés. Le mode d'emploi complet est dans
 [mode-emploi.md](mode-emploi.md).
 
-## Compiler soi-même
+### Compiler soi-même
 
 - **ESP-IDF v5.5** (testé avec la 5.5.2), cible `esp32s3`.
 - Python 3 pour les scripts de tests ; Playwright en option, pour tester la page dans un navigateur.
@@ -78,7 +170,7 @@ idf.py -p /dev/ttyACM0 flash monitor
 La table de partitions (`firmware/partitions.csv`) a deux emplacements de 4 Mo pour la mise à jour par
 Wi-Fi. Le retour à l'ancienne version est activé dans `sdkconfig.defaults`.
 
-## Tester
+### Tester
 
 ```
 firmware/test/run_tests.sh             # tout : tests sur ordinateur, compilation, émulateur QEMU
@@ -89,27 +181,3 @@ Le script lance les tests sur ordinateur (SHA-256, travaux stratum, pile, gestes
 les deux versions, puis fait tourner le firmware dans l'émulateur QEMU d'Espressif contre un faux pool
 (`firmware/test/fake_pool.py`) qui vérifie chaque partage. Il contrôle aussi la page de réglages, l'écran
 en direct et la mise à jour par Wi-Fi.
-
-## English
-
-**What it is:** firmware that turns the SpotPear ESP32-S3 1.28" round ball (touch and battery version,
-ESP32-S3 N16R8) into a solo Bitcoin miner at about 360 kH/s, with a clock, weather, an alarm with
-sunrise light, a web settings page opened by a QR code, a live screen view and over-the-air updates
-with automatic rollback. French and English user interface.
-
-**Install:** download `clockminer-complet.bin` from the latest release, flash it at address `0x0` with
-[esptool-js](https://espressif.github.io/esptool-js/), then join the `MiniMineur-XXXX` Wi-Fi the ball
-creates, open 192.168.4.1 and enter your home Wi-Fi, your Bitcoin address and the pool
-(public-pool.io:3333 by default). Choose English in the language menu of the settings page.
-
-**Build:** ESP-IDF v5.5, `cd firmware && idf.py set-target esp32s3 build`.
-**Test:** `firmware/test/run_tests.sh` (host tests, both builds, QEMU run against a share-checking fake pool).
-
-## Licences des parties reprises / third-party code
-
-- `firmware/main/qrcodegen.*` : QR Code generator, Project Nayuki (MIT).
-- `firmware/components/esp_lcd_gc9a01` : pilote d'écran Espressif (Apache 2.0).
-- Police Rubik (SIL Open Font License), convertie par `firmware/tools/mkfont.py`.
-- Boucle en assembleur inspirée du fork AxeHub de NerdMiner (MIT).
-
-Le reste du code est publié sous licence MIT (fichier `LICENSE`).

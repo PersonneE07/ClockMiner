@@ -1,0 +1,7 @@
+build/
+build_qemu/
+sdkconfig
+sdkconfig.old
+*.bin
+test/shots/
+__pycache__/

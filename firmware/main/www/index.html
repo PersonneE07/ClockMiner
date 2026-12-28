@@ -1,0 +1,198 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mini-mineur</title>
+<style>
+body{margin:0;font-family:system-ui,sans-serif;background:#ffe1d0;color:#4a2328}
+main{max-width:440px;margin:0 auto;padding:24px 18px 48px}
+h1{font-size:26px;margin:0 0 4px}
+h2{font-size:17px;margin:26px 0 8px}
+label{display:block;font-size:14px;margin:12px 0 4px}
+input,select{box-sizing:border-box;width:100%;height:44px;border:1px solid #e0a58b;border-radius:10px;padding:0 12px;font-size:16px;background:#fff7f2;color:#4a2328}
+.row{display:flex;gap:10px}.row>*{flex:1}.row>.port{flex:0 0 96px}
+button{margin-top:26px;width:100%;height:50px;border:0;border-radius:12px;background:#cf4f2a;color:#fff;font-size:17px}
+button:disabled{opacity:.6}
+button.ghost{background:transparent;color:#cf4f2a;border:1px solid #cf4f2a;margin-top:14px;height:44px}
+input[type=range]{padding:0;border:0;background:transparent;accent-color:#cf4f2a;height:40px}
+.ends{display:flex;justify-content:space-between;font-size:13px;color:#7a3b2e;margin-top:-6px}
+p{line-height:1.5}.note{font-size:13px;color:#7a3b2e}.stat{font-size:14px}
+#scr{width:240px;height:240px;border-radius:50%;background:#000;display:none;margin:8px auto 0}
+.hide{display:none}
+</style>
+</head>
+<body><main>
+<h1 data-t="title"></h1>
+
+<!-- shown when the page has no valid code -->
+<div id="gate" class="hide">
+  <p data-t="gate"></p>
+  <p class="note hide" id="wrong" data-t="wrong"></p>
+  <form id="gf"><label for="gc">Code</label><input id="gc" inputmode="numeric" maxlength="4" autofocus>
+  <button data-t="open"></button></form>
+</div>
+
+<form id="f" class="hide">
+  <p class="stat" id="stat"></p>
+  <label for="lang">Langue / Language</label>
+  <select id="lang" name="lang"><option value="0">Français</option><option value="1">English</option></select>
+
+  <h2 data-t="h_wifi"></h2>
+  <label for="ssid" data-t="ssid"></label><input id="ssid" name="ssid" maxlength="32" autocapitalize="off">
+  <label for="pass" data-t="pass"></label><input id="pass" name="pass" type="password" maxlength="64">
+
+  <h2 data-t="h_mining"></h2>
+  <label for="address" data-t="address"></label>
+  <input id="address" name="address" maxlength="99" autocapitalize="off" spellcheck="false" placeholder="bc1q…">
+  <label for="worker" data-t="worker"></label><input id="worker" name="worker" maxlength="31">
+  <div class="row"><div><label for="host">Pool</label><input id="host" name="host" maxlength="63" autocapitalize="off"></div>
+  <div class="port"><label for="port">Port</label><input id="port" name="port" inputmode="numeric" maxlength="5"></div></div>
+  <p class="note" data-t="n_solo"></p>
+
+  <h2 data-t="h_clock"></h2>
+  <label for="city" data-t="city"></label><input id="city" name="city" maxlength="47">
+  <label for="start" data-t="start"></label>
+  <select id="start" name="start"><option value="0" data-t="o_mining"></option><option value="1" data-t="o_clock"></option></select>
+
+  <h2 data-t="h_night"></h2>
+  <label for="night" data-t="night"></label>
+  <select id="night" name="night"><option value="1" data-t="on"></option><option value="0" data-t="off"></option></select>
+  <div class="row"><div><label for="nfrom" data-t="from"></label><input id="nfrom" name="nfrom" type="time"></div>
+  <div><label for="nto" data-t="to"></label><input id="nto" name="nto" type="time"></div></div>
+  <p class="note" data-t="n_night"></p>
+
+  <h2 data-t="h_screen"></h2>
+  <label for="bday" data-t="bday"></label><input type="range" id="bday" name="bday" min="5" max="100">
+  <div class="ends"><span data-t="low"></span><span data-t="high"></span></div>
+  <label for="bnight" data-t="bnight"></label><input type="range" id="bnight" name="bnight" min="1" max="60">
+  <div class="ends"><span data-t="low"></span><span data-t="high"></span></div>
+  <label for="vol" data-t="vol"></label><input type="range" id="vol" name="vol" min="0" max="100">
+  <div class="ends"><span data-t="soft"></span><span data-t="loud"></span></div>
+  <button type="button" class="ghost" id="play" data-t="play"></button>
+  <p class="note" data-t="n_screen"></p>
+
+  <h2 data-t="h_alarm"></h2>
+  <label for="alarm" data-t="alarm"></label>
+  <select id="alarm" name="alarm"><option value="0" data-t="off"></option><option value="31" data-t="weekdays"></option>
+  <option value="127" data-t="everyday"></option><option value="96" data-t="weekend"></option></select>
+  <div class="row"><div><label for="atime" data-t="atime"></label><input id="atime" name="atime" type="time"></div>
+  <div><label for="sunrise" data-t="sunrise"></label><input id="sunrise" name="sunrise" type="number" min="0" max="30"></div></div>
+  <label for="sound" data-t="sound"></label>
+  <select id="sound" name="sound"><option value="1" data-t="melody"></option><option value="0" data-t="lightonly"></option></select>
+
+  <h2 data-t="h_adv"></h2>
+  <label for="flipx" data-t="flipx"></label>
+  <select id="flipx" name="flipx"><option value="0">Normal</option><option value="1" data-t="reversed"></option></select>
+  <label for="flipy" data-t="flipy"></label>
+  <select id="flipy" name="flipy"><option value="0">Normal</option><option value="1" data-t="reversed"></option></select>
+  <p class="note" data-t="n_adv"></p>
+
+  <button id="save" data-t="save"></button>
+  <p class="note" id="saved" data-t="n_save"></p>
+
+  <h2 data-t="h_live"></h2>
+  <canvas id="scr" width="240" height="240"></canvas>
+  <button type="button" id="scb" data-t="see"></button>
+  <p class="note" data-t="n_live"></p>
+
+  <h2 data-t="h_update"></h2>
+  <p class="note" id="vers"></p>
+  <input type="file" id="fw" accept=".bin">
+  <button type="button" id="upb" data-t="install"></button>
+  <p class="note" id="st"></p>
+</form>
+</main>
+<script>
+var T={
+fr:{title:'Mini-mineur',gate:'Appuie 2 secondes sur la boule : elle affiche un code.',wrong:'Code incorrect.',open:'Ouvrir les réglages',
+mining:'En train de miner',nopool:'Pool non connecté',stat:'{m} · partages acceptés {a}, refusés {r} · meilleur {b}',
+h_wifi:'Wi-Fi de la maison',ssid:'Nom du réseau',pass:"Mot de passe (laisser vide pour garder l'actuel)",
+h_mining:'Minage',address:'Adresse Bitcoin qui recevrait la récompense',worker:'Nom de la boule sur le pool',
+n_solo:'Pool solo : si la boule trouvait un bloc entier, la récompense irait à cette adresse. Les chances sont infimes.',
+h_clock:'Horloge et météo',city:'Ville pour la météo',start:'Écran de jour',o_mining:'Minage',o_clock:'Horloge et météo',
+h_night:'Nuit',night:'Mode nuit (heure seule)',on:'Activé',off:'Désactivé',from:'De',to:'À',
+n_night:"La nuit, un toucher affiche l'horloge 10 secondes, plus lumineuse.",
+h_screen:'Écran et son',bday:'Luminosité de jour',bnight:'Luminosité de nuit',low:'faible',high:'forte',vol:'Volume du réveil',
+soft:'doux',loud:'fort',play:'Écouter le réveil',
+n_screen:"La boule prend la luminosité du curseur pendant quelques secondes. Le réveil commence doucement puis monte jusqu'à ce volume en une minute.",
+h_alarm:'Réveil',alarm:'Réveil',weekdays:'Lundi au vendredi',everyday:'Tous les jours',weekend:'Week-end',atime:'Heure',
+sunrise:'Lever de jour avant (min)',sound:'Son',melody:'Mélodie douce',lightonly:'Lumière seulement',
+h_adv:'Avancé',flipx:'Tactile gauche / droite',flipy:'Tactile haut / bas',reversed:'Inversé',
+n_adv:"À changer seulement si les molettes du réveil tournent à l'envers ou si les heures et les minutes sont échangées.",
+save:'Enregistrer',n_save:'La boule redémarre seulement si tu changes le Wi-Fi ou le minage.',
+saved:"C'est enregistré, les réglages s'appliquent tout de suite.",
+restarting:'Enregistré. La boule redémarre ; si tu as changé le Wi-Fi, reconnecte ton téléphone au réseau de la maison.',
+failed:"L'enregistrement n'a pas marché, réessaie.",
+h_live:'Écran en direct',see:"Voir l'écran",stop:'Arrêter',n_live:"Environ trois images par seconde. S'arrête seul après deux minutes.",
+h_update:'Mise à jour',vers:"Version installée : {v}. Choisis le fichier mini-mineur-mise-a-jour.bin, la boule l'installe et redémarre seule. Si la nouvelle version ne retrouve pas le Wi-Fi, elle revient d'elle-même à l'ancienne.",
+install:'Installer la mise à jour',pick:"Choisis d'abord le fichier.",send:'Envoi : ',done:'Installée. La boule redémarre…',
+lost:"Connexion perdue pendant l'envoi, réessaie.",ok:"C'est fait : version "},
+en:{title:'Mini miner',gate:'Press the ball for 2 seconds: it shows a code.',wrong:'Wrong code.',open:'Open the settings',
+mining:'Mining',nopool:'Pool not connected',stat:'{m} · shares accepted {a}, rejected {r} · best {b}',
+h_wifi:'Home Wi-Fi',ssid:'Network name',pass:'Password (leave empty to keep the current one)',
+h_mining:'Mining',address:'Bitcoin address that would receive the reward',worker:'Name of the ball on the pool',
+n_solo:'Solo pool: if the ball found a whole block, the reward would go to this address. The odds are tiny.',
+h_clock:'Clock and weather',city:'City for the weather',start:'Day screen',o_mining:'Mining',o_clock:'Clock and weather',
+h_night:'Night',night:'Night mode (time only)',on:'On',off:'Off',from:'From',to:'To',
+n_night:'At night, a touch shows the clock for 10 seconds, brighter.',
+h_screen:'Screen and sound',bday:'Day brightness',bnight:'Night brightness',low:'low',high:'high',vol:'Alarm volume',
+soft:'soft',loud:'loud',play:'Play the alarm',
+n_screen:"The ball takes the slider's brightness for a few seconds. The alarm starts softly, then rises to this volume in one minute.",
+h_alarm:'Alarm',alarm:'Alarm',weekdays:'Monday to Friday',everyday:'Every day',weekend:'Weekend',atime:'Time',
+sunrise:'Sunrise before (min)',sound:'Sound',melody:'Gentle melody',lightonly:'Light only',
+h_adv:'Advanced',flipx:'Touch left / right',flipy:'Touch up / down',reversed:'Reversed',
+n_adv:'Change only if the alarm wheels turn the wrong way or if hours and minutes are swapped.',
+save:'Save',n_save:'The ball restarts only if you change the Wi-Fi or the mining.',
+saved:'Saved, the settings apply right away.',
+restarting:'Saved. The ball restarts; if you changed the Wi-Fi, reconnect your phone to the home network.',
+failed:'Saving did not work, try again.',
+h_live:'Live screen',see:'Show the screen',stop:'Stop',n_live:'About three frames per second. Stops by itself after two minutes.',
+h_update:'Update',vers:'Installed version: {v}. Choose the file mini-mineur-mise-a-jour.bin, the ball installs it and restarts by itself. If the new version cannot reach the Wi-Fi, it goes back to the previous one on its own.',
+install:'Install the update',pick:'Choose the file first.',send:'Uploading: ',done:'Installed. The ball restarts…',
+lost:'Connection lost during the upload, try again.',ok:'Done: version '}};
+var $=function(i){return document.getElementById(i)};
+var C=new URLSearchParams(location.search).get('code')||'',L='fr',S=null;
+function t(k){return T[L][k]||T.fr[k]||k}
+function fill(s,o){return s.replace(/\{(\w)\}/g,function(_,k){return o[k]})}
+function lang(l){L=l==1?'en':'fr';document.documentElement.lang=L;
+  document.querySelectorAll('[data-t]').forEach(function(e){e.textContent=t(e.dataset.t)});
+  if(S){$('stat').textContent=fill(t('stat'),{m:t(S.mining?'mining':'nopool'),a:S.accepted,r:S.rejected,b:S.best});
+    $('vers').textContent=fill(t('vers'),{v:S.version})}
+  $('scb').textContent=live?t('stop'):t('see')}
+var F=['lang','ssid','address','worker','host','port','city','start','night','nfrom','nto','bday','bnight','vol',
+  'alarm','atime','sunrise','sound','flipx','flipy'];
+function load(){fetch('/api/settings?code='+encodeURIComponent(C),{cache:'no-store'}).then(function(r){
+  if(r.status==403){$('gate').classList.remove('hide');if(C)$('wrong').classList.remove('hide');lang(S?S.lang:0);return}
+  return r.json().then(function(d){S=d;F.forEach(function(k){if(d[k]!==undefined)$(k).value=d[k]});
+    $('pass').value='';$('f').classList.remove('hide');lang(d.lang)})}).catch(function(){setTimeout(load,2000)})}
+$('gf').onsubmit=function(e){e.preventDefault();location.search='?code='+encodeURIComponent($('gc').value)};
+$('lang').onchange=function(){lang(this.value)};
+$('f').onsubmit=function(e){e.preventDefault();var o={};F.forEach(function(k){o[k]=$(k).value});
+  if($('pass').value)o.pass=$('pass').value;
+  var b=$('save');b.disabled=true;
+  fetch('/api/settings?code='+encodeURIComponent(C),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(o)})
+  .then(function(r){return r.json()}).then(function(d){$('saved').textContent=t(d.restart?'restarting':'saved');b.disabled=false})
+  .catch(function(){$('saved').textContent=t('failed');b.disabled=false})};
+var pt=0;function pv(k,v){clearTimeout(pt);pt=setTimeout(function(){fetch('/preview?code='+encodeURIComponent(C)+'&'+k+'='+v)},k=='b'?60:0)}
+$('bday').oninput=function(){pv('b',this.value)};$('bnight').oninput=function(){pv('b',this.value)};
+$('play').onclick=function(){pv('s',$('vol').value)};
+var live=0,T0=0;
+$('scb').onclick=function(){var c=$('scr');if(live){live=0;c.style.display='none';lang(L=='en'?1:0);return}
+  live=1;T0=Date.now();c.style.display='block';lang(L=='en'?1:0);frame()};
+function frame(){if(!live)return;if(Date.now()-T0>120000){$('scb').onclick();return}
+  fetch('/screen?code='+encodeURIComponent(C),{cache:'no-store'}).then(function(r){return r.arrayBuffer()}).then(function(a){
+    var p=new Uint16Array(a),ctx=$('scr').getContext('2d'),im=ctx.createImageData(240,240),d=im.data;
+    for(var i=0;i<p.length;i++){var v=p[i];d[i*4]=(v>>8)&248;d[i*4+1]=(v>>3)&252;d[i*4+2]=(v<<3)&248;d[i*4+3]=255}
+    ctx.putImageData(im,0,0);setTimeout(frame,250)}).catch(function(){setTimeout(frame,1000)})}
+$('upb').onclick=function(){var f=$('fw').files[0],s=$('st'),b=$('upb');if(!f){s.textContent=t('pick');return}
+  b.disabled=true;var x=new XMLHttpRequest();x.open('POST','/update?code='+encodeURIComponent(C));
+  x.upload.onprogress=function(e){if(e.lengthComputable)s.textContent=t('send')+Math.round(e.loaded*100/e.total)+' %'};
+  x.onload=function(){if(x.status==200){s.textContent=t('done');setTimeout(back,5000)}else{s.textContent=x.responseText;b.disabled=false}};
+  x.onerror=function(){s.textContent=t('lost');b.disabled=false};x.send(f)};
+function back(){fetch('/status',{cache:'no-store'}).then(function(r){return r.json()}).then(function(d){
+  $('st').textContent=t('ok')+d.version+'.';$('upb').disabled=false;load()}).catch(function(){setTimeout(back,2000)})}
+lang(0);load();
+</script>
+</body>
+</html>

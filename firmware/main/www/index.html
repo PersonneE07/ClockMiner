@@ -163,7 +163,7 @@ function lang(l){L=l==1?'en':'fr';document.documentElement.lang=L;
 var F=['lang','ssid','address','worker','host','port','city','start','night','nfrom','nto','bday','bnight','vol',
   'alarm','atime','sunrise','sound','flipx','flipy'];
 function load(){fetch('/api/settings?code='+encodeURIComponent(C),{cache:'no-store'}).then(function(r){
-  if(r.status==403){$('gate').classList.remove('hide');if(C)$('wrong').classList.remove('hide');lang(S?S.lang:0);return}
+  if(r.status==403){$('gate').classList.remove('hide');if(C)$('wrong').classList.remove('hide');lang(S?S.lang:((navigator.language||'').slice(0,2)=='fr'?0:1));return}
   return r.json().then(function(d){S=d;F.forEach(function(k){if(d[k]!==undefined)$(k).value=d[k]});
     $('pass').value='';$('f').classList.remove('hide');lang(d.lang)})}).catch(function(){setTimeout(load,2000)})}
 $('gf').onsubmit=function(e){e.preventDefault();location.search='?code='+encodeURIComponent($('gc').value)};

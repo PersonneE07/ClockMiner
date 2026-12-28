@@ -18,7 +18,7 @@ de réveil. Version française plus bas.*
   at the pace of the current Bitcoin block and collapses at every new block found in the world. The
   latest block number is shown at the top.
 - **Clock, weather** (Open-Meteo) and **alarm** set with iPhone-style wheels, with a sunrise light.
-- **Light and sound** set with a finger, night mode, English and French.
+- **Light and sound** set with a finger, night mode. English by default, French as an option.
 - **Settings** in a web page: a QR code on the ball opens it on your phone (4-digit code). Live view of
   the screen in the page.
 - **Over-the-air updates**, with automatic rollback if the new version cannot reach the Wi-Fi.
@@ -52,7 +52,8 @@ No soldering: everything is on the ball. Pins used: `firmware/main/board.c`.
 
 1. The ball creates a `MiniMineur-XXXX` Wi-Fi and shows a QR code: scan it to join.
 2. Open **192.168.4.1** and enter your home Wi-Fi, **your Bitcoin address**, the pool
-   (public-pool.io:3333 by default) and the city for the weather. Pick English in the language menu.
+   (public-pool.io:3333 by default) and the city for the weather. The ball speaks English by default;
+   French is in the language menu.
 3. The ball restarts and starts mining.
 
 ### Later updates
@@ -146,7 +147,8 @@ Rien à souder : tout est déjà sur la boule. Brochage utilisé : `firmware/mai
 
 1. La boule crée un Wi-Fi `MiniMineur-XXXX` et affiche un QR code : scanne-le pour le rejoindre.
 2. Ouvre **192.168.4.1** et remplis le Wi-Fi de la maison, **ton adresse Bitcoin**, le pool
-   (public-pool.io:3333 par défaut) et la ville pour la météo.
+   (public-pool.io:3333 par défaut) et la ville pour la météo. La boule est en anglais par défaut :
+   choisis Français dans le menu de la langue.
 3. La boule redémarre et se met à miner.
 
 #### Mises à jour suivantes

@@ -30,28 +30,28 @@ with sync_playwright() as p:
     pg.wait_for_selector("#gate:not(.hide)", timeout=10000)
     check("page : mauvais code signalé", pg.is_visible("#wrong"))
 
-    # with the code: the form, filled, in French
+    # with the code: the form, filled, in English (the default language)
     pg.goto(base + "/?code=" + code)
     pg.wait_for_selector("#f:not(.hide)", timeout=10000)
     heads = pg.eval_on_selector_all("h2", "e => e.map(x => x.textContent)")
-    check("page : sections en français", heads[:3] == ["Wi-Fi de la maison", "Minage", "Horloge et météo"])
+    check("page : sections en anglais par défaut", heads[:3] == ["Home Wi-Fi", "Mining", "Clock and weather"])
     check("page : réglages chargés", pg.input_value("#host") != "" and pg.input_value("#port") != "")
-    check("page : version affichée", "Version installée" in pg.text_content("#vers"))
+    check("page : version affichée", "Installed version" in pg.text_content("#vers"))
 
     # save a change that applies without restart
     pg.fill("#city", "Nîmes")
     pg.click("#save")
-    pg.wait_for_function("document.getElementById('saved').textContent.includes('enregistré')", timeout=10000)
-    check("page : enregistrement sans redémarrage", "tout de suite" in pg.text_content("#saved"))
-
-    # switch to English and save; the page and the ball follow
-    pg.select_option("#lang", "1")
-    check("page : passe en anglais tout de suite", pg.text_content("h2") == "Home Wi-Fi")
-    pg.click("#save")
     pg.wait_for_function("document.getElementById('saved').textContent.includes('Saved')", timeout=10000)
+    check("page : enregistrement sans redémarrage", "right away" in pg.text_content("#saved"))
+
+    # switch to French and save; the page and the ball follow
+    pg.select_option("#lang", "0")
+    check("page : passe en français tout de suite", pg.text_content("h2") == "Wi-Fi de la maison")
+    pg.click("#save")
+    pg.wait_for_function("document.getElementById('saved').textContent.includes('enregistré')", timeout=10000)
     pg.reload()
     pg.wait_for_selector("#f:not(.hide)", timeout=10000)
-    check("page : anglais gardé après rechargement", pg.text_content("h2") == "Home Wi-Fi")
+    check("page : français gardé après rechargement", pg.text_content("h2") == "Wi-Fi de la maison")
     check("page : ville gardée après rechargement", pg.input_value("#city") == "Nîmes")
 
     # live screen draws something
@@ -63,8 +63,8 @@ with sync_playwright() as p:
     check("page : écran en direct dessiné", lit > 10000)
     pg.click("#scb")
 
-    # back to French for the next runs
-    pg.select_option("#lang", "0")
+    # back to English for the next runs
+    pg.select_option("#lang", "1")
     pg.fill("#city", "Lyon")
     pg.click("#save")
     pg.wait_for_timeout(1500)

@@ -77,9 +77,9 @@ check "écran en direct (115 200 octets)" "[ \"\$(curl -s -m 10 -o /dev/null -w 
 "$SYSPY" "$T/page_test.py" "$S" "$C" > "$WORK/page_test.txt" 2>&1; cat "$WORK/page_test.txt" | grep -E '^\s+(ok|ÉCHEC)'
 fails=$((fails + $(grep -c 'ÉCHEC' "$WORK/page_test.txt")))
 grep -q '  ok    page : aucune erreur JavaScript' "$WORK/page_test.txt" || { grep -q Traceback "$WORK/page_test.txt" && bad "test de la page dans le navigateur (voir $WORK/page_test.txt)"; }
-curl -s -m 5 -H 'Content-Type: application/json' -d '{"lang":1}' "$S/api/settings?code=$C" > /dev/null
-check "passage en anglais sans redémarrage" "[ \"\$(curl -s -m 5 '$S/api/settings?code=$C' | python3 -c 'import sys,json;print(json.load(sys.stdin)[\"lang\"])')\" = 1 ] && [ \"\$(st \"['uptime_s']\")\" -gt 60 ]"
 curl -s -m 5 -H 'Content-Type: application/json' -d '{"lang":0}' "$S/api/settings?code=$C" > /dev/null
+check "passage en français sans redémarrage" "[ \"\$(curl -s -m 5 '$S/api/settings?code=$C' | python3 -c 'import sys,json;print(json.load(sys.stdin)[\"lang\"])')\" = 0 ] && [ \"\$(st \"['uptime_s']\")\" -gt 60 ]"
+curl -s -m 5 -H 'Content-Type: application/json' -d '{"lang":1}' "$S/api/settings?code=$C" > /dev/null
 
 B="$FW/build_qemu/minimineur.bin"
 head -c 200000 /dev/urandom > "$WORK/rand.bin"

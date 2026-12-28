@@ -26,6 +26,7 @@ void settings_defaults(settings_t *s)
     s->bright_day = 70;
     s->bright_night = 10;
     s->alarm_volume = 60;
+    s->lang = 1;  // English first; French is one setting away
 #ifdef MINEUR_QEMU
     strcpy(s->ssid, "emulateur");
     strcpy(s->address, "bc1qemulateurtest0000000000000000000000");

@@ -45,7 +45,7 @@ check "pas d'avertissement du compilateur" "! grep -h 'warning:' $WORK/build.log
 echo "== 3. émulateur"
 pkill -f fake_pool.py; pkill -f qemu-system-xtensa; sleep 1
 rm -f "$WORK/pool.json"
-(BLOCK_S=45 python3 "$T/fake_pool.py" 3333 0.002 "$WORK/pool.json" > "$WORK/pool.log" 2>&1 &)
+(BLOCK_S=45 python3 "$T/fake_pool.py" 3333 0.0005 "$WORK/pool.json" > "$WORK/pool.log" 2>&1 &)
 start_qemu() {
     (timeout 900 $QEMU -machine esp32s3 -drive file="$WORK/flash.bin",if=mtd,format=raw -nographic -serial mon:stdio \
         -nic user,model=open_eth,hostfwd=tcp::$PORT-:80 < /dev/null > "$WORK/qemu.log" 2>&1 &)
@@ -97,6 +97,10 @@ check "nouvelle version gardée" "grep -aq 'kept' $WORK/qemu.log"
 check "même code après redémarrage" "[ \"\$(curl -s -m 5 -o /dev/null -w '%{http_code}' '$S/api/settings?code=$C')\" = 200 ]"
 
 pkill -f qemu-system-xtensa; pkill -f fake_pool.py
+
+echo "== pool de secours (émulateur)"
+"$FW/test/failover_test.sh" | tee "$WORK/failover.txt" | grep "ok\|ÉCHEC"
+fails=$((fails + $(grep -c 'ÉCHEC' "$WORK/failover.txt")))
 echo
 if [ $fails -eq 0 ]; then echo "TOUT EST BON"; else echo "$fails ÉCHEC(S) — journaux dans $WORK"; fi
 exit $fails

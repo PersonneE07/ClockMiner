@@ -195,6 +195,8 @@ static void apply_value(settings_t *s, const char *key, const char *v)
     }
     else if (!strcmp(key, "host")) { if (v[0]) snprintf(s->pool_host, sizeof(s->pool_host), "%s", v); }
     else if (!strcmp(key, "port")) s->pool_port = clampi(atoi(v), 1, 65535);
+    else if (!strcmp(key, "host2")) snprintf(s->pool2_host, sizeof(s->pool2_host), "%s", v);  // empty: no backup
+    else if (!strcmp(key, "port2")) s->pool2_port = clampi(atoi(v), 1, 65535);
     else if (!strcmp(key, "city")) snprintf(s->city, sizeof(s->city), "%s", v);
     else if (!strcmp(key, "start")) s->start_screen = atoi(v) ? 1 : 0;
     else if (!strcmp(key, "lang")) s->lang = atoi(v) ? 1 : 0;
@@ -253,6 +255,8 @@ static esp_err_t h_api_get(httpd_req_t *req)
     cJSON_AddStringToObject(o, "worker", g_set.worker);
     cJSON_AddStringToObject(o, "host", g_set.pool_host);
     cJSON_AddNumberToObject(o, "port", g_set.pool_port);
+    cJSON_AddStringToObject(o, "host2", g_set.pool2_host);
+    cJSON_AddNumberToObject(o, "port2", g_set.pool2_port);
     cJSON_AddStringToObject(o, "city", g_set.city);
     cJSON_AddNumberToObject(o, "start", g_set.start_screen);
     cJSON_AddNumberToObject(o, "night", g_set.night_on);
@@ -269,6 +273,7 @@ static esp_err_t h_api_get(httpd_req_t *req)
     cJSON_AddNumberToObject(o, "flipy", g_set.touch_flip_y);
     cJSON_AddStringToObject(o, "version", esp_app_get_description()->version);
     cJSON_AddBoolToObject(o, "mining", g_pool.state == POOL_MINING);
+    cJSON_AddBoolToObject(o, "on_backup", g_pool.active == 1);
     cJSON_AddNumberToObject(o, "accepted", g_pool.accepted);
     cJSON_AddNumberToObject(o, "rejected", g_pool.rejected);
     char best[16];
@@ -306,7 +311,8 @@ static esp_err_t h_api_set(httpd_req_t *req)
     cJSON_Delete(in);
     // only Wi-Fi and mining changes need a restart; the rest applies at once
     bool restart = strcmp(s.ssid, g_set.ssid) || strcmp(s.pass, g_set.pass) || strcmp(s.address, g_set.address) ||
-                   strcmp(s.worker, g_set.worker) || strcmp(s.pool_host, g_set.pool_host) || s.pool_port != g_set.pool_port;
+                   strcmp(s.worker, g_set.worker) || strcmp(s.pool_host, g_set.pool_host) || s.pool_port != g_set.pool_port ||
+                   strcmp(s.pool2_host, g_set.pool2_host) || s.pool2_port != g_set.pool2_port;
     g_set = s;
     settings_save();
     cJSON *o = cJSON_CreateObject();
@@ -329,6 +335,19 @@ static volatile int ota_pct = -1;
 int net_ota_percent(void) { return ota_pct; }
 
 
+// Reads the rest of an upload before answering: a browser (or curl) that is still
+// sending would otherwise see a broken connection instead of the answer.
+static void drain_body(httpd_req_t *req)
+{
+    char sink[512];
+    int64_t until = esp_timer_get_time() + 60 * 1000000LL;
+    for (int timeouts = 0; esp_timer_get_time() < until;) {
+        int r = httpd_req_recv(req, sink, sizeof(sink));
+        if (r == HTTPD_SOCK_ERR_TIMEOUT && ++timeouts < 3) continue;
+        if (r <= 0) break;
+    }
+}
+
 static esp_err_t ota_fail(httpd_req_t *req, esp_ota_handle_t h, char *buf, const char *why)
 {
     if (h) esp_ota_abort(h);
@@ -336,6 +355,7 @@ static esp_err_t ota_fail(httpd_req_t *req, esp_ota_handle_t h, char *buf, const
     ota_pct = -1;
     mining_hold(false);
     ESP_LOGW(TAG, "update refused: %s", why);
+    drain_body(req);
     httpd_resp_set_status(req, "400 Bad Request");
     httpd_resp_set_type(req, "text/plain; charset=utf-8");
     return httpd_resp_sendstr(req, why);
@@ -348,7 +368,10 @@ static esp_err_t h_update(httpd_req_t *req)
 {
     char q[64] = "", given[8] = "";
     if (httpd_req_get_url_query_str(req, q, sizeof(q)) == ESP_OK) httpd_query_key_value(q, "code", given, sizeof(given));
-    if (!code_ok(req, given)) return httpd_resp_send_err(req, HTTPD_403_FORBIDDEN, "code");
+    if (!code_ok(req, given)) {
+        drain_body(req);
+        return httpd_resp_send_err(req, HTTPD_403_FORBIDDEN, "code");
+    }
     if (ota_pct >= 0) return ota_fail(req, 0, NULL, TR("Une mise à jour est déjà en cours.", "An update is already running."));
     const esp_partition_t *part = esp_ota_get_next_update_partition(NULL);
     int total = req->content_len;
@@ -481,9 +504,10 @@ static esp_err_t h_status(httpd_req_t *req)
     extern uint32_t bc_blocks(void), bc_height(void);
     extern const char *bc_source(void);
     snprintf(out, sizeof(out),
-             "{\"version\":\"%s\",\"slot\":\"%s\",\"hashrate_khs\":%.1f,\"pool_connected\":%s,\"good_calculations\":%lu,\"shares_found\":%lu,\"accepted\":%lu,\"rejected\":%lu,"
+             "{\"version\":\"%s\",\"slot\":\"%s\",\"hashrate_khs\":%.1f,\"pool_connected\":%s,\"pool_in_use\":\"%s\",\"pool_switches\":%lu,\"good_calculations\":%lu,\"shares_found\":%lu,\"accepted\":%lu,\"rejected\":%lu,"
              "\"best_difficulty\":%.6g,\"pool_difficulty\":%.6g,\"hardware_sha\":%s,\"hw_loop\":\"%s\",\"hw_khs\":%.1f,\"sw_khs\":%.1f,\"bench_fast\":%.1f,\"bench_pipelined\":%.1f,\"bench_assembly\":%.1f,\"bench_quiet\":%.1f,\"hw_errors\":%lu,\"screen_ms\":%.1f,\"screen_core0_pct\":%.0f,\"render_ms\":%.2f,\"copy_ms\":%.2f,\"picture_internal\":%s,\"free_internal\":%u,\"min_free_internal\":%u,\"largest_internal\":%u,\"cpu\":\"%s\",\"uptime_s\":%lld,\"block_age_s\":%d,\"blocks_seen\":%lu,\"block_height\":%lu,\"block_source\":\"%s\",\"pile\":%d,\"pile_target\":%d,\"tip_time\":%lld}",
-             esp_app_get_description()->version, esp_ota_get_running_partition()->label, app_hashrate_khs(), g_pool.state == POOL_MINING ? "true" : "false", (unsigned long)g_mining.nice_found, (unsigned long)g_mining.shares_found,
+             esp_app_get_description()->version, esp_ota_get_running_partition()->label, app_hashrate_khs(), g_pool.state == POOL_MINING ? "true" : "false",
+             g_pool.active ? "backup" : "main", (unsigned long)g_pool.switches, (unsigned long)g_mining.nice_found, (unsigned long)g_mining.shares_found,
              (unsigned long)g_pool.accepted, (unsigned long)g_pool.rejected, g_mining.best_diff, mining_difficulty(),
              g_mining.hw_ok ? "true" : "false",
              g_mining.hw_quiet ? "assembly-quiet" : g_mining.hw_asm ? "assembly" : g_mining.hw_pipe ? "pipelined" : g_mining.hw_fast ? "fast" : g_mining.hw_ok ? "full" : "software",

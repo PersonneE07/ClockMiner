@@ -48,7 +48,10 @@ p{line-height:1.5}.note{font-size:13px;color:#7a3b2e}.stat{font-size:14px}
   <label for="worker" data-t="worker"></label><input id="worker" name="worker" maxlength="31">
   <div class="row"><div><label for="host">Pool</label><input id="host" name="host" maxlength="63" autocapitalize="off"></div>
   <div class="port"><label for="port">Port</label><input id="port" name="port" inputmode="numeric" maxlength="5"></div></div>
+  <div class="row"><div><label for="host2" data-t="host2"></label><input id="host2" name="host2" maxlength="63" autocapitalize="off"></div>
+  <div class="port"><label for="port2">Port</label><input id="port2" name="port2" inputmode="numeric" maxlength="5"></div></div>
   <p class="note" data-t="n_solo"></p>
+  <p class="note" data-t="n_backup"></p>
 
   <h2 data-t="h_clock"></h2>
   <label for="city" data-t="city"></label><input id="city" name="city" maxlength="47">
@@ -106,10 +109,10 @@ p{line-height:1.5}.note{font-size:13px;color:#7a3b2e}.stat{font-size:14px}
 <script>
 var T={
 fr:{title:'Mini-mineur',gate:'Appuie 2 secondes sur la boule : elle affiche un code.',wrong:'Code incorrect.',open:'Ouvrir les réglages',
-mining:'En train de miner',nopool:'Pool non connecté',stat:'{m} · partages acceptés {a}, refusés {r} · meilleur {b}',
+mining:'En train de miner',onbk:' (pool de secours)',nopool:'Pool non connecté',stat:'{m} · partages acceptés {a}, refusés {r} · meilleur {b}',
 h_wifi:'Wi-Fi de la maison',ssid:'Nom du réseau',pass:"Mot de passe (laisser vide pour garder l'actuel)",
 h_mining:'Minage',address:'Adresse Bitcoin qui recevrait la récompense',worker:'Nom de la boule sur le pool',
-n_solo:'Pool solo : si la boule trouvait un bloc entier, la récompense irait à cette adresse. Les chances sont infimes.',
+n_solo:'Pool solo : si la boule trouvait un bloc entier, la récompense irait à cette adresse. Les chances sont infimes.',host2:'Pool de secours',n_backup:"Si le pool principal ne répond plus, la boule passe sur le pool de secours, puis revient au principal dès qu'il répond à nouveau. Laisse vide pour ne pas en avoir.",
 h_clock:'Horloge et météo',city:'Ville pour la météo',start:'Écran de jour',o_mining:'Minage',o_clock:'Horloge et météo',
 h_night:'Nuit',night:'Mode nuit (heure seule)',on:'Activé',off:'Désactivé',from:'De',to:'À',
 n_night:"La nuit, un toucher affiche l'horloge 10 secondes, plus lumineuse.",
@@ -129,10 +132,10 @@ h_update:'Mise à jour',vers:"Version installée : {v}. Choisis le fichier mini-
 install:'Installer la mise à jour',pick:"Choisis d'abord le fichier.",send:'Envoi : ',done:'Installée. La boule redémarre…',
 lost:"Connexion perdue pendant l'envoi, réessaie.",ok:"C'est fait : version "},
 en:{title:'Mini miner',gate:'Press the ball for 2 seconds: it shows a code.',wrong:'Wrong code.',open:'Open the settings',
-mining:'Mining',nopool:'Pool not connected',stat:'{m} · shares accepted {a}, rejected {r} · best {b}',
+mining:'Mining',onbk:' (backup pool)',nopool:'Pool not connected',stat:'{m} · shares accepted {a}, rejected {r} · best {b}',
 h_wifi:'Home Wi-Fi',ssid:'Network name',pass:'Password (leave empty to keep the current one)',
 h_mining:'Mining',address:'Bitcoin address that would receive the reward',worker:'Name of the ball on the pool',
-n_solo:'Solo pool: if the ball found a whole block, the reward would go to this address. The odds are tiny.',
+n_solo:'Solo pool: if the ball found a whole block, the reward would go to this address. The odds are tiny.',host2:'Backup pool',n_backup:'If the main pool stops answering, the ball switches to the backup pool, then goes back to the main one as soon as it answers again. Leave empty for none.',
 h_clock:'Clock and weather',city:'City for the weather',start:'Day screen',o_mining:'Mining',o_clock:'Clock and weather',
 h_night:'Night',night:'Night mode (time only)',on:'On',off:'Off',from:'From',to:'To',
 n_night:'At night, a touch shows the clock for 10 seconds, brighter.',
@@ -157,10 +160,10 @@ function t(k){return T[L][k]||T.fr[k]||k}
 function fill(s,o){return s.replace(/\{(\w)\}/g,function(_,k){return o[k]})}
 function lang(l){L=l==1?'en':'fr';document.documentElement.lang=L;
   document.querySelectorAll('[data-t]').forEach(function(e){e.textContent=t(e.dataset.t)});
-  if(S){$('stat').textContent=fill(t('stat'),{m:t(S.mining?'mining':'nopool'),a:S.accepted,r:S.rejected,b:S.best});
+  if(S){$('stat').textContent=fill(t('stat'),{m:t(S.mining?'mining':'nopool')+(S.on_backup?t('onbk'):''),a:S.accepted,r:S.rejected,b:S.best});
     $('vers').textContent=fill(t('vers'),{v:S.version})}
   $('scb').textContent=live?t('stop'):t('see')}
-var F=['lang','ssid','address','worker','host','port','city','start','night','nfrom','nto','bday','bnight','vol',
+var F=['lang','ssid','address','worker','host','port','host2','port2','city','start','night','nfrom','nto','bday','bnight','vol',
   'alarm','atime','sunrise','sound','flipx','flipy'];
 function load(){fetch('/api/settings?code='+encodeURIComponent(C),{cache:'no-store'}).then(function(r){
   if(r.status==403){$('gate').classList.remove('hide');if(C)$('wrong').classList.remove('hide');lang(S?S.lang:((navigator.language||'').slice(0,2)=='fr'?0:1));return}

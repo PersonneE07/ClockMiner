@@ -22,6 +22,8 @@ de réveil. Version française plus bas.*
 - **Settings** in a web page: a QR code on the ball opens it on your phone (4-digit code). Live view of
   the screen in the page.
 - **Over-the-air updates**, with automatic rollback if the new version cannot reach the Wi-Fi.
+- **Backup pool** (solo.ckpool.org by default): if the main pool stops answering, the ball switches to it,
+  then goes back to the main pool as soon as it answers again.
 
 It is a lottery: solo, the ball only wins if it finds a whole block, about one chance in 60 billion per
 year. Shares sent to the pool earn nothing.
@@ -86,7 +88,7 @@ firmware/test/run_tests.sh --host-only # host tests only
 The script runs the host tests (SHA-256, stratum jobs, pile, gestures, blocks, alarm), builds both
 versions, then runs the firmware in Espressif's QEMU emulator against a fake pool
 (`firmware/test/fake_pool.py`) that checks every share. It also checks the settings page, the live
-screen and the over-the-air update.
+screen, the over-the-air update and the switch to the backup pool and back.
 
 ## Third-party code
 
@@ -116,6 +118,8 @@ The rest of the code is released under the MIT licence (`LICENSE` file).
   Écran en direct dans la page.
 - **Mise à jour par Wi-Fi**, avec retour automatique à l'ancienne version si la nouvelle ne retrouve pas
   le Wi-Fi.
+- **Pool de secours** (solo.ckpool.org par défaut) : si le pool principal ne répond plus, la boule bascule
+  dessus, puis revient au principal dès qu'il répond.
 
 C'est une loterie : en solo, la boule ne gagne que si elle trouve un bloc entier, environ une chance sur
 60 milliards par an. Les partages envoyés au pool ne rapportent rien.

@@ -23,7 +23,9 @@ typedef struct {
     uint8_t start_screen;              // 0 mining, 1 clock
     uint8_t touch_flip_x, touch_flip_y;  // in case the touch panel is mounted the other way
     uint8_t alarm_volume;              // percent (added later)
-    uint8_t lang;                      // 0 French, 1 English (added later: keep new fields last)
+    uint8_t lang;                      // 0 French, 1 English (added later)
+    char pool2_host[64];               // backup pool, empty for none (added later: keep new fields last)
+    uint16_t pool2_port;
 } settings_t;
 
 extern settings_t g_set;

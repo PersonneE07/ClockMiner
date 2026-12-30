@@ -1,6 +1,7 @@
 #include "settings.h"
 #include "mining.h"
 #include <string.h>
+#include <stddef.h>
 #include "nvs_flash.h"
 #include "nvs.h"
 #include "esp_log.h"
@@ -16,6 +17,8 @@ void settings_defaults(settings_t *s)
     s->pool_port = 3333;
     strcpy(s->worker, "boule");
     strcpy(s->city, "Paris");
+    strcpy(s->pool2_host, "solo.ckpool.org");  // used while the main pool does not answer
+    s->pool2_port = 3333;
     s->alarm_h = 7; s->alarm_m = 0;
     s->alarm_days = 0x1f;  // Monday to Friday
     s->alarm_sound = 1;
@@ -31,6 +34,8 @@ void settings_defaults(settings_t *s)
     strcpy(s->ssid, "emulateur");
     strcpy(s->address, "bc1qemulateurtest0000000000000000000000");
     strcpy(s->pool_host, "10.0.2.2");
+    strcpy(s->pool2_host, "10.0.2.2");
+    s->pool2_port = 3334;
 #endif
 }
 
@@ -50,6 +55,14 @@ void settings_load(void)
             g_set.ssid[32] = g_set.pass[64] = g_set.address[99] = 0;
             if (g_set.alarm_volume > 100) g_set.alarm_volume = 60;
             if (g_set.lang > 1) g_set.lang = 0;
+            // a record saved before the backup pool existed ends in padding bytes that
+            // now fall inside pool2_host: give the backup pool its default instead
+            if (len < offsetof(settings_t, pool2_port) + sizeof(g_set.pool2_port)) {
+                settings_t d;
+                settings_defaults(&d);
+                memcpy(g_set.pool2_host, d.pool2_host, sizeof(g_set.pool2_host));
+                g_set.pool2_port = d.pool2_port;
+            }
         }
     }
     nvs_close(h);

@@ -6,6 +6,7 @@
 #include "settings.h"
 #include "netsvc.h"
 #include <string.h>
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include "freertos/FreeRTOS.h"
@@ -20,6 +21,11 @@ static const char *TAG = "stratum";
 
 #define RX_BUF 16384
 #define SUGGESTED_DIFF 0.0003
+#ifdef MINEUR_QEMU
+#define PROBE_US (30 * 1000000LL)   // check the main pool every 30 s in the emulator test
+#else
+#define PROBE_US (300 * 1000000LL)  // every 5 minutes on the ball
+#endif
 
 pool_status_t g_pool;
 static volatile bool restart_req;
@@ -51,6 +57,39 @@ static int pool_connect(const char *host, uint16_t port)
     return s;
 }
 
+// Can a TCP connection to the pool be opened within timeout_ms? Used while on
+// the backup pool to see whether the main pool is back.
+static bool pool_reachable(const char *host, uint16_t port, int timeout_ms)
+{
+    struct addrinfo hints = { .ai_family = AF_INET, .ai_socktype = SOCK_STREAM };
+    struct addrinfo *res = NULL;
+    char ps[8];
+    snprintf(ps, sizeof(ps), "%u", port);
+    if (getaddrinfo(host, ps, &hints, &res) != 0 || !res) return false;
+    int s = socket(res->ai_family, res->ai_socktype, 0);
+    bool ok = false;
+    if (s >= 0) {
+        fcntl(s, F_SETFL, fcntl(s, F_GETFL, 0) | O_NONBLOCK);
+        int r = connect(s, res->ai_addr, res->ai_addrlen);
+        if (r == 0) ok = true;
+        else if (errno == EINPROGRESS) {
+            fd_set wf;
+            FD_ZERO(&wf);
+            FD_SET(s, &wf);
+            struct timeval tv = { .tv_sec = timeout_ms / 1000, .tv_usec = (timeout_ms % 1000) * 1000 };
+            if (select(s + 1, NULL, &wf, NULL, &tv) > 0) {
+                int err = 0;
+                socklen_t len = sizeof(err);
+                getsockopt(s, SOL_SOCKET, SO_ERROR, &err, &len);
+                ok = err == 0;
+            }
+        }
+        close(s);
+    }
+    freeaddrinfo(res);
+    return ok;
+}
+
 static bool send_str(int s, const char *str)
 {
     size_t len = strlen(str), off = 0;
@@ -69,6 +108,7 @@ typedef struct {
     size_t en1_len;
     int en2_size;
     bool subscribed, authorized, reconnect;
+    bool back_to_main;  // left the backup pool because the main pool answers again
     char user[140];
 } session_t;
 
@@ -163,7 +203,7 @@ static void session(session_t *ss)
     char *buf = malloc(RX_BUF);
     if (!buf) return;
     size_t used = 0;
-    int64_t last_rx = esp_timer_get_time(), last_ka = last_rx;
+    int64_t last_rx = esp_timer_get_time(), last_ka = last_rx, last_probe = last_rx;
     while (!restart_req && !ss->reconnect && net_wifi_up()) {
         fd_set rf;
         FD_ZERO(&rf);
@@ -197,6 +237,15 @@ static void session(session_t *ss)
             ESP_LOGI(TAG, "share diff %.6g", sh.diff);
             if (!send_str(ss->sock, msg)) goto out;
         }
+        // on the backup pool: every few minutes, go back to the main pool if it answers
+        if (g_pool.active == 1 && now - last_probe > PROBE_US) {
+            last_probe = now;
+            if (pool_reachable(g_set.pool_host, g_set.pool_port, 3000)) {
+                ESP_LOGI(TAG, "main pool answers again, going back to it");
+                ss->back_to_main = true;
+                break;
+            }
+        }
         if (now - last_rx > 300 * 1000000LL) {
             ESP_LOGW(TAG, "pool silent, reconnecting");
             break;
@@ -211,33 +260,63 @@ out:
     free(buf);
 }
 
+// Main pool first. After two attempts in a row that do not reach a working
+// session, the backup pool takes over (if one is set); while on it, the main
+// pool is checked every few minutes and taken back as soon as it answers.
 static void stratum_task(void *arg)
 {
     session_t *ss = calloc(1, sizeof(session_t));
     job = calloc(1, sizeof(stratum_job_t));
-    int backoff = 5;
+    int backoff = 5, fails = 0;
     for (;;) {
-        restart_req = false;
+        if (restart_req) {  // new settings: start again from the main pool
+            restart_req = false;
+            g_pool.active = 0;
+            fails = 0;
+            backoff = 5;
+        }
         if (!net_wifi_up() || !g_set.address[0]) {
             g_pool.state = POOL_OFFLINE;
             vTaskDelay(pdMS_TO_TICKS(1000));
             continue;
         }
+        bool backup_set = g_set.pool2_host[0] && g_set.pool2_port;
+        if (!backup_set) g_pool.active = 0;
+        const char *host = g_pool.active ? g_set.pool2_host : g_set.pool_host;
+        uint16_t port = g_pool.active ? g_set.pool2_port : g_set.pool_port;
         g_pool.state = POOL_CONNECTING;
         memset(ss, 0, sizeof(*ss));
         ss->next_id = 10;
         if (g_set.worker[0]) snprintf(ss->user, sizeof(ss->user), "%s.%s", g_set.address, g_set.worker);
         else snprintf(ss->user, sizeof(ss->user), "%s", g_set.address);
-        ESP_LOGI(TAG, "connecting to %s:%u", g_set.pool_host, g_set.pool_port);
-        ss->sock = pool_connect(g_set.pool_host, g_set.pool_port);
+        ESP_LOGI(TAG, "connecting to %s:%u (%s pool)", host, port, g_pool.active ? "backup" : "main");
+        ss->sock = pool_connect(host, port);
         if (ss->sock >= 0) {
             session(ss);
             close(ss->sock);
-            if (ss->subscribed) backoff = 5;
         }
         mining_pause();
         g_pool.state = POOL_OFFLINE;
         if (restart_req) continue;
+        if (ss->back_to_main) {
+            g_pool.active = 0;
+            g_pool.switches++;
+            fails = 0;
+            backoff = 5;
+            continue;
+        }
+        if (ss->subscribed) {
+            fails = 0;
+            backoff = 5;
+        } else if (++fails >= 2 && backup_set) {
+            g_pool.active = !g_pool.active;
+            g_pool.switches++;
+            ESP_LOGW(TAG, "%s pool does not answer, switching to the %s pool", g_pool.active ? "main" : "backup",
+                     g_pool.active ? "backup" : "main");
+            fails = 0;
+            backoff = 5;
+            continue;
+        }
         ESP_LOGW(TAG, "disconnected, retry in %d s", backoff);
         for (int i = 0; i < backoff * 10 && !restart_req; i++) vTaskDelay(pdMS_TO_TICKS(100));
         if (backoff < 60) backoff *= 2;
